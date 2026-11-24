@@ -58,10 +58,8 @@ module hvsync_generator (
 
     // Line counter, which moves on at the end of every line.
     always @(posedge clk) begin
-        if (reset) begin
-            vpos <= 10'd0;
-        end else if (line_end) begin
-            if (frame_end) vpos <= 10'd0;
+        if (reset || line_end) begin
+            if (reset || frame_end) vpos <= 10'd0;
             else           vpos <= vpos + 10'd1;
         end
     end
