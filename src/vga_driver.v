@@ -38,8 +38,8 @@ module tt_um_goodnessidontknow_vga_racing_game (
     // Sizes, in pixels. The screen is 640 wide and 480 tall.
     localparam [9:0] GROUND_H  = 10'd2;
     localparam [9:0] GROUND_Y  = 10'd416;
-    localparam [9:0] CAR_W     = 10'd24;
-    localparam [9:0] CAR_H     = 10'd40;
+    localparam [9:0] WARRIOR_W     = 10'd24;
+    localparam [9:0] WARRIOR_H     = 10'd40;
     localparam [9:0] WARRIOR_X    = 10'd160;  // the part you can drive on
     localparam [9:0] TRAFFIC_W = 10'd32;   // keep to 48 or less, or it overhangs the kerb, ALSO KEEP AT A POWER OF 2
     localparam [9:0] TRAFFIC_H = 10'd32;
@@ -54,7 +54,7 @@ module tt_um_goodnessidontknow_vga_racing_game (
     // How long the red flash lasts after a crash, in frames. 63 at most.
     localparam [5:0] CRASH_FRAMES = 6'd40;
 
-    localparam [9:0] CAR_Y_START = GROUND_Y - CAR_H;  // how far down the screen the car sits
+    localparam [9:0] CAR_Y_START = GROUND_Y - WARRIOR_H;  // how far down the screen the car sits
 
     // ========================================================================
     // 2. WIRING
@@ -123,52 +123,54 @@ module tt_um_goodnessidontknow_vga_racing_game (
 
     always @(posedge clk) begin
         vsync_q <= vsync;
-        if (~rst_n_q) begin
-            crash_timer <= 6'd1;
-            random      <= 8'hA5;
-        end else if (new_frame) begin
-            random <= {random[6:0], random[7] ^ random[5] ^ random[4] ^ random[3]};
-            if (crash_timer != 6'd0) begin
-                // ---- after a crash: count the flash down, then start again
-                crash_timer <= crash_timer - 6'd1;
-                if (crash_timer == 6'd1) begin
-                    warrior_y       <= CAR_Y_START;
-                    traffic0_x <= random_x0;
-                    traffic1_x <= random_x1;
-                    higher_bug <= random[0];
-                    score      <= 10'd0;
-                    jumping <= 1'b0;
-                end
-            end else if (crash) begin
-                crash_timer <= CRASH_FRAMES;
+        if (new_frame | ~rst_n_q) begin
+            if (~rst_n_q) begin
+                crash_timer <= 6'd1;
+                random      <= 8'hA5;
             end else begin
-                if (jump & ~jumping) begin
-                    jumping <= 1'b1;
-                    jump_speed <= VELOCITY;
-                end else if (jumping) begin
-                    if (jump_speed == -VELOCITY) begin
-                        warrior_y <= CAR_Y_START;
+                random <= {random[6:0], random[7] ^ random[5] ^ random[4] ^ random[3]};
+                if (crash_timer != 6'd0) begin
+                    // ---- after a crash: count the flash down, then start again
+                    crash_timer <= crash_timer - 6'd1;
+                    if (crash_timer == 6'd1) begin
+                        warrior_y       <= CAR_Y_START;
+                        traffic0_x <= random_x0;
+                        traffic1_x <= random_x1;
+                        higher_bug <= random[0];
+                        score      <= 10'd0;
                         jumping <= 1'b0;
-                    end else begin
-                        warrior_y <= warrior_y - {{4{jump_speed[5]}}, jump_speed};
-                        jump_speed <= jump_speed - 6'sd2;
                     end
+                end else if (crash) begin
+                    crash_timer <= CRASH_FRAMES;
+                end else begin
+                    if (jump & ~jumping) begin
+                        jumping <= 1'b1;
+                        jump_speed <= VELOCITY;
+                    end else if (jumping) begin
+                        if (jump_speed == -VELOCITY) begin
+                            warrior_y <= CAR_Y_START;
+                            jumping <= 1'b0;
+                        end else begin
+                            warrior_y <= warrior_y - {{4{jump_speed[5]}}, jump_speed};
+                            jump_speed <= jump_speed - 6'sd2;
+                        end
+                    end
+
+
+                    // ---- traffic: move down, and rejoin at the top in a new place
+                    if (next0[10])  traffic0_x <= random_x0;
+                    else            traffic0_x <= next0[9:0];
+                    if (next1[10]) begin
+                        traffic1_x <= random_x1;
+                        higher_bug <= random[0];
+                    end else        traffic1_x <= next1[9:0];
+
+                    run <= run + 4'd1;
+                    scroll <= scroll + speed;
+                    ducking <= duck & ~jumping & ~jump;
+
+                    if (score != 10'h3ff) score <= score + 10'd1;
                 end
-
-
-                // ---- traffic: move down, and rejoin at the top in a new place
-                if (next0[10])  traffic0_x <= random_x0;
-                else            traffic0_x <= next0[9:0];
-                if (next1[10]) begin
-                    traffic1_x <= random_x1;
-                    higher_bug <= random[0];
-                end else        traffic1_x <= next1[9:0];
-
-                run <= run + 4'd1;
-                scroll <= scroll + speed;
-                ducking <= duck & ~jumping & ~jump;
-
-                if (score != 10'h3ff) score <= score + 10'd1;
             end
         end
     end
@@ -236,7 +238,7 @@ module tt_um_goodnessidontknow_vga_racing_game (
     end
 
     wire [15:0] pose_row = (ducking & row >= 5'd12) ? duck_row : warrior_row;
-    wire in_warrior = (wx < CAR_W) & (wy < CAR_H) & pose_row[~wx[4:1]];
+    wire in_warrior = (wx < WARRIOR_W) & (wy < WARRIOR_H) & pose_row[~wx[4:1]];
 
     // The two vehicles, each with a darker strip six pixels deep along the top.
     wire [9:0] x0 = pix_x - traffic0_x; // TRAFFIC_W is a power of two, the same test can be done with a subtraction
