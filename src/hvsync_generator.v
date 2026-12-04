@@ -1,5 +1,5 @@
 /*
- * VGA sync generator: 640 x 480 at 60 Hz from a 25.175 MHz pixel clock.
+ * VGA sync generator: 640 x 480 at 60 Hz from a 25 MHz pixel clock.
  *
  * One clock is one pixel. hpos and vpos count the pixel on screen right now, and
  * display_on is high while that pixel is inside the 640 x 480 picture, so a design
